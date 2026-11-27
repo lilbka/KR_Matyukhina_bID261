@@ -4,221 +4,142 @@
 #include <stdio.h>
 #include <math.h>
 
+#define ERR_VAL -999999.0 // код ошибки для ОДЗ
+
 double Y(double x);
 double V(double x);
-void print(int choice, double start, double end, double step);
+
+typedef double (*FuncPtr)(double); // указатель на функцию
+
+double calc_safe(FuncPtr func, double x);
+void print_table(FuncPtr func, double start, double end, double step, int interval_type);
+void print_graph(FuncPtr func, double start, double end, double step, int interval_type);
+int node_valid(int i, int n, int interval_type); // нужно ли печатать точку (для интервалов)
 
 int main()
 {
     setlocale(LC_ALL, "RUS");
 
     // подзадача 1, вариант 18
-    int choice;
-    double start, end, step;
 
-    do
+    int main_choice;
+    FuncPtr current_func = NULL;
+    const char* func_name = "";
+
+    while (1)
     {
-        printf("\n\n\n1. вычислить функцию Y(x)\n");
-        printf("2. вычислить функцию V(x)\n");
+        printf("\n\n1. выбрать функцию Y(x)\n");
+        printf("2. выбрать функцию V(x)\n");
         printf("0. выход\n");
-        printf("выберите действие: ");
+        printf("выберите функцию: ");
 
-        if (scanf("%d", &choice) != 1) 
+        if (scanf("%d", &main_choice) != 1) 
         {
-            printf("Ошибка ввода. Введите число.\n");
-
+            printf("ошибка ввода.\n");
             while (getchar() != '\n');
             continue;
         }
 
-        if (choice == 0)
+        if (main_choice == 0)
         {
             break;
         }
 
-        if (choice != 1 && choice != 2)
+        if (main_choice == 1) 
         {
-            printf("неверный выбор.\n");
-            continue;
+            current_func = Y; 
+            func_name = "Y(x)"; 
         }
 
-        printf("введите начало интервала: ");
-
-        if (scanf("%lf", &start) != 1)
-        {
-            printf("ошибка ввода.\n");
-            while (getchar() != '\n');
-            continue;
+        else if (main_choice == 2) 
+        { 
+            current_func = V;
+            func_name = "V(x)"; 
         }
 
-        printf("введите конец интервала: ");
-
-        if (scanf("%lf", &end) != 1)
-        {
-            printf("ошибка ввода.\n");
-            while (getchar() != '\n');
-            continue;
+        else 
+        { 
+            printf("неверный выбор.\n"); 
+            continue; 
         }
 
-        printf("введите шаг (через запятую): ");
-        if (scanf("%lf", &step) != 1) 
+        int action;
+
+        while (1)
         {
-            printf("ошибка ввода.\n");
-            while (getchar() != '\n');
-            continue;
-        }
+            printf("\n\n1. вычислить в одной точке\n");
+            printf("2. вывести таблицу\n");
+            printf("3. вывести график\n");
+            printf("0. назад\n");
+            printf("выберите действие: ");
+            scanf("%d", &action);
 
-        if (step <= 0 || start > end)
-        {
-            printf("проверьте шаг и интервал.\n");
-            continue;
-        }
-
-        double x, y;
-
-        printf("\n-------------------------------------------------\n");
-        if (choice == 1)
-        {
-            printf("|       x       |            Y(x)             |\n");
-        }
-
-        else
-        {
-            printf("|       x       |            V(x)             |\n");
-        }
-
-        printf("-------------------------------------------------\n");
-
-        for (x = start; x <= end; x += step)
-        {
-
-            if (choice == 1)
+            if (action == 0)
             {
-                if (x <= 0) 
-                {
-                    printf("| %13.4lf |    ОШИБКА                |\n", x);
-                    continue;
-                }
-
-                double arg = exp(cos(sqrt(x)));
-
-                if (fabs(cos(arg)) < 0.000001) // необходимая погрешность
-                {
-                    printf("| %13.4lf |    ОШИБКА                 |\n", x);
-                    continue;
-                }
-
-                y = Y(x);
-                printf("| %13.4lf | %23.9lf |\n", x, y);
+                break;
             }
 
-            else
+            if (action == 1)
             {
+                double x, y;
 
-                if (x >= 1 && 0.2 * x > 700.0) // проверка переполнения
+                printf("введите x: ");
+                scanf("%lf", &x);
+
+                y = calc_safe(current_func, x);
+                if (y == ERR_VAL)
                 {
-                    printf("| %13.4lf |    ОШИБКА                 |\n", x);
-                    continue;
+                    printf("Ошибка: x вне области допустимых значений.\n");
                 }
 
-                y = V(x);
-                printf("| %13.4lf | %23.9lf |\n", x, y);
+                else
+                {
+                    printf("%s(%lf) = %lf\n", func_name, x, y);
+                }
             }
-        }
-        printf("-------------------------------------------------\n\n");
 
-        double max_val = 0.0;
-
-        for (x = start; x <= end; x += step)
-        {
-            if (choice == 1) 
+            else if (action == 2 || action == 3) 
             {
-                if (x <= 0 || fabs(cos(exp(cos(sqrt(x))))) < 0.000001)
+                double start, end, step;
+                int int_type;
+
+                printf("введите начало интервала: ");
+                scanf("%lf", &start);
+                printf("введите конец интервала: ");
+                scanf("%lf", &end);
+                printf("введите шаг: ");
+                scanf("%lf", &step);
+
+                if (step <= 0 || start >= end) 
                 {
+                    printf("шаг > 0, начало < конца.\n");
                     continue;
                 }
 
-                y = Y(x);
+                printf("1. отрезок [a, b]\n");
+                printf("2. интервал (a, b)\n");
+                printf("3. полуинтервал [a, b)\n");
+                printf("4. полуинтервал (a, b]\n");
+                printf("выберите тип интервала: ");
+                scanf("%d", &int_type);
+
+                if (action == 2)
+                {
+                    print_table(current_func, start, end, step, int_type);
+                }
+
+                else
+                {
+                    print_graph(current_func, start, end, step, int_type);
+                }
             }
 
             else 
             {
-                if (x >= 1 && 0.2 * x > 700.0)
-                {
-                    continue;
-                }
-
-                y = V(x);
+                printf("неверный выбор.\n");
             }
-
-            if (fabs(y) > max_val)
-            {
-                max_val = fabs(y);
-            }
-
         }
-
-        if (max_val == 0.0)
-        {
-            max_val = 1.0;
-        }
-
-        int half_width = 25;
-
-        for (x = start; x <= end; x += step)
-        {
-            printf("%6.2lf | ", x);
-
-            if (choice == 1) 
-            {
-                if (x <= 0 || fabs(cos(exp(cos(sqrt(x))))) < 0.000001) 
-                {
-                    printf("ошибка\n");
-                    continue;
-                }
-
-                y = Y(x);
-            }
-            else 
-            {
-                if (x >= 1 && 0.2 * x > 700.0)
-                {
-                    printf("ошибка\n");
-                    continue;
-                }
-
-                y = V(x);
-            }
-
-            int stars = (int)(fabs(y) / max_val * half_width);
-            if (stars > half_width) stars = half_width;
-
-            if (y > 0)
-            {
-                for (int k = 0; k < half_width; k++) printf(" ");
-                printf("|");
-                for (int k = 0; k < stars; k++) printf("*");
-            }
-
-            else if (y < 0)
-            {
-                for (int k = 0; k < half_width - stars; k++) printf(" ");
-                for (int k = 0; k < stars; k++) printf("*");
-                printf("|");
-            }
-
-            else
-            {
-                for (int k = 0; k < half_width; k++) printf(" ");
-                printf("|");
-            }
-
-            printf("\n");
-        }
-    } 
-    
-    while (choice != 0);
-
+    }
     return 0;
 }
 
@@ -246,5 +167,182 @@ double V(double x)
     {
         double sin_sq = sin(x) * sin(x);
         return sin_sq * exp(0.2 * x);
+    }
+}
+
+double calc_safe(FuncPtr func, double x) 
+{
+    if (func == Y) 
+    {
+        if (x <= 0)
+        {
+            return ERR_VAL; // корень и 1/x
+        }
+
+        double arg = exp(cos(sqrt(x)));
+
+        if (fabs(cos(arg)) < 0.000001)
+        {
+            return ERR_VAL; // деление на 0 в тангенсе
+        }
+    }
+
+    else if (func == V) 
+    {
+        if (x >= 1 && 0.2 * x > 700.0)
+        {
+            return ERR_VAL; // переполнение
+        }
+    }
+
+    return func(x);
+}
+
+int node_valid(int i, int n, int interval_type) 
+{
+    if (interval_type == 1)
+    {
+        return 1;
+    }  
+
+    if (interval_type == 2)
+    {
+        return (i > 0 && i < n);
+    }
+
+    if (interval_type == 3)
+    {
+        return (i < n);
+    }
+
+    if (interval_type == 4)
+    {
+        return (i > 0);
+    }
+
+    return 1;
+}
+
+void print_table(FuncPtr func, double start, double end, double step, int interval_type)
+{
+    int n = (int)floor((end - start) / step + 0.000001); // приведение к int
+
+    printf("\n-------------------------------------------------\n");
+    printf("|       x       |            F(x)        |\n");
+    printf("-------------------------------------------------\n");
+
+    for (int i = 0; i <= n; i++) 
+    {
+        if (!node_valid(i, n, interval_type))
+        {
+            continue;
+        }
+
+        double x = start + i * step;
+        double y = calc_safe(func, x);
+
+        if (y == ERR_VAL)
+        {
+            printf("| %13.4lf |         ОШИБКА          |\n", x);
+        }
+
+        else
+        {
+            printf("| %13.4lf | %23.9lf |\n", x, y);
+        }
+    }
+
+    printf("-------------------------------------------------\n\n");
+}
+
+void print_graph(FuncPtr func, double start, double end, double step, int interval_type) 
+{
+    int n = (int)round((end - start) / step);
+    double max_val = 0.0;
+
+    for (int i = 0; i <= n; i++) 
+    {
+        if (!node_valid(i, n, interval_type))
+        {
+            continue;
+        }
+
+        double x = start + i * step;
+        double y = calc_safe(func, x);
+
+        if (y != ERR_VAL && fabs(y) > max_val)
+        {
+            max_val = fabs(y);
+        }
+    }
+
+    if (max_val == 0.0)
+    {
+        max_val = 1.0;
+    }
+
+    int half_width = 25;
+
+    for (int i = 0; i <= n; i++)
+    {
+        if (!node_valid(i, n, interval_type))
+        {
+            continue;
+        }
+
+        double x = start + i * step;
+        double y = calc_safe(func, x);
+
+        printf("%6.2lf | ", x);
+        if (y == ERR_VAL) 
+        { 
+            printf("ошибка\n");
+            continue; 
+        }
+
+        int stars = (int)(fabs(y) / max_val * half_width);
+        if (stars > half_width) stars = half_width;
+
+        if (y > 0)
+        {
+            for (int k = 0; k < half_width; k++)
+            {
+                printf(" ");
+            }
+
+            printf("|");
+
+            for (int k = 0; k < stars; k++)
+            {
+                printf("*");
+            }
+        }
+
+        else if (y < 0)
+        {
+            for (int k = 0; k < half_width - stars; k++)
+            {
+                printf(" ");
+            }
+
+            for (int k = 0; k < stars; k++)
+            {
+                printf("*");
+            }
+
+            printf("|");
+        }
+
+        else 
+        {
+            for (int k = 0; k < half_width; k++)
+            {
+                printf(" ");
+            }
+
+            printf("|");
+        }
+
+        printf("\n");
     }
 }
