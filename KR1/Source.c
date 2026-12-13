@@ -7,33 +7,28 @@
 #include <time.h>
 
 #define ERR_VAL -999999.0 // код ошибки для ОДЗ
+#define EPS 1e-7 // погрешность
 
 double Y(double x);
 double V(double x);
-
-typedef double (*FuncPtr)(double); // указатель на функцию
+typedef double (*FuncPtr)(double); // указатель на функцию (передаем Y или V в другие функции)
 
 double calc_safe(FuncPtr func, double x);
-void print_table(FuncPtr func, double start, double end, double step, int interval_type);
-void print_graph(FuncPtr func, double start, double end, double step, int interval_type);
-int node_valid(int i, int n, int interval_type); // нужно ли печатать точку (для интервалов)
 
-#define XMIN_TAB 0.1      // нижняя граница для xmin
-#define XMAX_TAB 5.0      // верхняя граница для xmin
-#define DX_MIN 0.1        // минимальный шаг
-#define DX_MAX 1.0        // максимальный шаг
-#define XMIN_VAL 0.1      // нижняя граница для случайных точек
-#define XMAX_VAL 5.0      // верхняя граница для случайных точек
-#define N_RANDOM 10       // количество случайных точек
-#define NUM_ARRAYS 10     // количество наборов аргументов
+int generate_grid(double start, double end, double step, int int_type, double** x_arr);
+void print_table(double* x_arr, double* y_arr, int count);
+void print_graph(double* x_arr, double* y_arr, int count);
 
-double* tabl_func(FuncPtr func, double xmin, double xmax, double dx, int* size);
-void sort_func(double* x, int size, char c);
-void run_2(FuncPtr func, const char* func_name);
+double* tabl_func(FuncPtr func, double* x_arr, int count);
+void sort_func(double* arr, int size, char c);
 
-double calc_func(double* x, int size);
-int find_func(double* x, double y, int size);
-void run_3(FuncPtr func, const char* func_name);
+double calc_func(double* arr, int size);
+int find_func(double* arr, double target, int size);
+
+void clear_input() 
+{
+    while (getchar() != '\n'); // очистка буфера
+}
 
 
 int main()
@@ -46,7 +41,7 @@ int main()
     long ltime;
     ltime = time(NULL);
     stime = (unsigned)ltime / 2;
-    srand(stime);
+    srand(stime); // генератор случайных чисел работает от системного времени
 
     // подзадача 1, вариант 18
 
@@ -56,8 +51,8 @@ int main()
 
     while (1)
     {
-        printf("\n\n1. выбрать функцию Y(x)\n");
-        printf("2. выбрать функцию V(x)\n");
+        printf("1. функция Y(x)\n");
+        printf("2. функция V(x)\n");
         printf("3. демонстрация массива для Y(x)\n");
         printf("4. демонстрация массива для V(x)\n");
         printf("5. работа с файлами для Y(x)\n");
@@ -65,168 +60,408 @@ int main()
         printf("0. выход\n");
         printf("выберите функцию: ");
 
-        if (scanf("%d", &main_choice) != 1) 
+        if (scanf("%d", &main_choice) != 1)
         {
             printf("ошибка ввода.\n");
-            while (getchar() != '\n');
+            clear_input();
             continue;
         }
 
-        if (main_choice == 0)
+        if (main_choice == 0) break;
+
+        if (main_choice == 3 || main_choice == 4) 
         {
-            break;
-        }
+            current_func = (main_choice == 3) ? Y : V;
+            func_name = (main_choice == 3) ? "Y(x)" : "V(x)";
 
-        if (main_choice == 3)
-        {
-            run_2(Y, "Y(x)");
-            continue;
-
-        }
-
-        if (main_choice == 4)
-        {
-            run_2(V, "V(x)");
-            continue;
-        }
-
-        if (main_choice == 5) 
-        { 
-            run_3(Y, "Y(x)"); 
-            continue;
-        }
-
-        if (main_choice == 6) 
-        { 
-            run_3(V, "V(x)");
-            continue;
-        }
-
-        if (main_choice == 1) 
-        {
-            current_func = Y; 
-            func_name = "Y(x)"; 
-        }
-
-        else if (main_choice == 2) 
-        { 
-            current_func = V;
-            func_name = "V(x)"; 
-        }
-
-        else 
-        { 
-            printf("неверный выбор.\n"); 
-            continue; 
-        }
-
-        int action;
-
-        while (1)
-        {
-            printf("\n\n1. вычислить в одной точке\n");
-            printf("2. вывести таблицу\n");
-            printf("3. вывести график\n");
-            printf("0. назад\n");
-            printf("выберите действие: ");
-            scanf("%d", &action);
-
-            if (action == 0)
+            printf("\n--- массив для %s ---\n", func_name);
+            for (int i = 0; i < 10; i++)
             {
-                break;
+                double xmin = 0.1 + 1.0 * (5.0 - 0.1) * rand() / RAND_MAX;
+                double dx = 0.1 + 1.0 * (1.0 - 0.1) * rand() / RAND_MAX;
+                double xmax = xmin + 2.0;
+
+                double* x_arr;
+
+                int count = generate_grid(xmin, xmax, dx, 1, &x_arr);
+                if (count > 0)
+                {
+                    double* y_arr = tabl_func(current_func, x_arr, count);
+                    sort_func(y_arr, count, 'a');
+
+                    printf("набор %2d: ", i + 1);
+                    for (int k = 0; k < count && k < 5; k++) 
+                    {
+                        if (y_arr[k] == ERR_VAL)
+                        {
+                            printf("[ERR] ");
+                        }
+
+                        else
+                        {
+                            printf("%.6lf ", y_arr[k]);
+                        }
+                    }
+
+                    free(x_arr);
+                    free(y_arr); // очищаем память после использования
+                }
             }
 
-            if (action == 1)
+            printf("\nслучайные точки:\n");
+
+            for (int i = 0; i < 10; i++) 
             {
-                double x, y;
-
-                printf("введите x: ");
-                scanf("%lf", &x);
-
-                y = calc_safe(current_func, x);
+                double x = 0.1 + 1.0 * (5.0 - 0.1) * rand() / RAND_MAX;
+                double y = calc_safe(current_func, x);
                 if (y == ERR_VAL)
                 {
-                    printf("x вне области допустимых значений.\n");
+                    printf("  %6.3lf |     ОШИБКА\n", x);
                 }
 
                 else
-                {
-                    printf("%s(%lf) = %lf\n", func_name, x, y);
+                { 
+                    printf("   %6.3lf |     %s = %.6lf\n", x, func_name, y);
                 }
             }
 
-            else if (action == 2 || action == 3) 
+            continue;
+        }
+
+        if (main_choice == 5 || main_choice == 6) 
+        {
+            current_func = (main_choice == 5) ? Y : V;
+            func_name = (main_choice == 5) ? "Y(x)" : "V(x)";
+
+            int pz3_action;
+            double* current_arr = NULL;
+            int current_size = 0;
+
+            while (1)
             {
-                double start, end, step;
-                int int_type;
+                printf("1. cчитать массив из файла\n");
+                printf("2. рассчитать массив (сетка)\n");
+                printf("3. показать текущий массив\n");
+                printf("4. произведение элементов с нечетными номерами\n");
+                printf("5. поиск значения\n");
+                printf("6. записать текущий массив в файл\n");
+                printf("0. Назад\n");
+                printf("выберите дейстие: ");
 
-                printf("введите начало интервала: ");
-                scanf("%lf", &start);
-                printf("введите конец интервала: ");
-                scanf("%lf", &end);
-                printf("введите шаг: ");
-                scanf("%lf", &step);
-
-                if (step <= 0 || start >= end) 
-                {
-                    printf("шаг > 0, начало < конца.\n");
-                    continue;
+                if (scanf("%d", &pz3_action) != 1) 
+                { 
+                    clear_input(); 
+                    continue; 
                 }
 
-                printf("1. отрезок [a, b]\n");
-                printf("2. интервал (a, b)\n");
-                printf("3. полуинтервал [a, b)\n");
-                printf("4. полуинтервал (a, b]\n");
-                printf("выберите тип интервала: ");
-                scanf("%d", &int_type);
-
-                if (action == 2)
+                if (pz3_action == 0)
                 {
-                    print_table(current_func, start, end, step, int_type);
+                    break;
                 }
 
-                else
+                if (pz3_action == 1) 
                 {
-                    print_graph(current_func, start, end, step, int_type);
+                    char filename[100];
+                    printf("введите имя файла: ");
+                    scanf("%s", filename);
+
+                    FILE* f = fopen(filename, "r"); // "r" - открытие файла для чтения
+                    if (f) 
+                    {
+                        if (current_arr)
+                        {
+                            free(current_arr);
+                        }
+
+                        current_size = 0;
+                        int capacity = 10;
+                        current_arr = (double*)malloc(capacity * sizeof(double));
+                        double temp;
+
+                        while (fscanf(f, "%lf", &temp) == 1) // fscanf читает по одному числу, пока не дойдет до конца файла (EOF)
+                        {
+                            if (current_size >= capacity)
+                            {
+                                capacity *= 2;
+                                current_arr = (double*)realloc(current_arr, capacity * sizeof(double));
+                            }
+
+                            current_arr[current_size++] = temp;
+                        }
+
+                        fclose(f);
+                        printf("считано %d элементов.\n", current_size);
+                    }
+
+                    else
+                    {
+                        printf("ошибка открытия файла!\n");
+                    }
+                }
+
+                else if (pz3_action == 2) 
+                {
+                    double start, end, step;
+                    int type;
+
+                    printf("введите начало интервала: ");
+                    if (scanf("%lf", &start) != 1) 
+                    {
+                        clear_input();
+                        continue; 
+                    }
+
+                    printf("введите конец интервала: ");
+                    if (scanf("%lf", &end) != 1) 
+                    { 
+                        clear_input();
+                        continue;
+                    }
+
+                    printf("введите шаг: ");
+                    if (scanf("%lf", &step) != 1) 
+                    { 
+                        clear_input(); 
+                        continue; 
+                    }
+
+                    printf("выберите тип интервала (1 = [a,b], 2 = (a,b), 3 = [a,b), 4 = (a,b]): ");
+                    if (scanf("%d", &type) != 1)
+                    { 
+                        clear_input();
+                        continue;
+                    }
+
+                    if (current_arr)
+                    {
+                        free(current_arr);
+                    }
+
+                    current_size = generate_grid(start, end, step, type, &current_arr);
+                    if (current_size > 0)
+                    {
+                        for (int i = 0; i < current_size; i++) 
+                        {
+                            current_arr[i] = calc_safe(current_func, current_arr[i]);
+                        }
+
+                        printf("количество элементов: %d\n", current_size);
+                    }
+
+                    else 
+                    {
+                        printf("не удалось создать сетку.\n");
+                    }
+                }
+
+                else if (pz3_action == 3) 
+                {
+                    if (current_arr && current_size > 0) 
+                    {
+                        for (int i = 0; i < current_size; i++) 
+                        {
+                            if (current_arr[i] == ERR_VAL)
+                            {
+                                printf("[ERR] ");
+                            }
+
+                            else
+                            {
+                                printf("%.6lf ", current_arr[i]);
+                            }
+                        }
+                        printf("\n");
+                    }
+
+                    else
+                    {
+                        printf("массив пуст.\n");
+                    }
+                }
+
+                else if (pz3_action == 4)
+                {
+                    if (current_arr && current_size > 0) 
+                    {
+                        printf("произведение нечетных: %.9lf\n", calc_func(current_arr, current_size));
+                    }
+
+                    else
+                    {
+                        printf("массив пуст.\n");
+                    }
+                }
+
+                else if (pz3_action == 5) 
+                {
+                    if (current_arr && current_size > 0)
+                    {
+                        double target;
+                        printf("введите значение для поиска: ");
+                        scanf("%lf", &target);
+                        int idx = find_func(current_arr, target, current_size);
+                        if (idx != -1) printf("индекс: %d\n", idx);
+                        else printf("не найдено.\n");
+                    }
+
+                    else printf("массив пуст.\n");
+                }
+
+                else if (pz3_action == 6)
+                {
+                    if (current_arr && current_size > 0) 
+                    {
+                        char filename[100];
+                        printf("введите имя файла для записи: ");
+                        scanf("%s", filename);
+                        FILE* f = fopen(filename, "w"); // "w" - открывает файл и затирает его старое содержимое
+                        if (f) 
+                        {
+                            for (int i = 0; i < current_size; i++) fprintf(f, "%lf\n", current_arr[i]);
+                            fclose(f);
+                            printf("записано в файл %s\n", filename);
+                        }
+
+                        else printf("ошибка записи.\n");
+                    }
+
+                    else printf("массив пуст.\n");
                 }
             }
 
-            else 
+            if (current_arr) free(current_arr);
+            continue;
+        }
+
+        if (main_choice == 1 || main_choice == 2)
+        {
+            current_func = (main_choice == 1) ? Y : V;
+            func_name = (main_choice == 1) ? "Y(x)" : "V(x)";
+
+            int action;
+            while (1) 
             {
-                printf("неверный выбор.\n");
+                printf("1. точка\n", func_name);
+                printf("2. таблица\n", func_name);
+                printf("3. график\n", func_name);
+                printf("0. назад\n", func_name);
+                printf("выберите действие: ");
+
+                if (scanf("%d", &action) != 1) 
+                { 
+                    clear_input(); 
+                    continue; 
+                }
+
+                if (action == 0)
+                {
+                    break;
+                }
+
+                if (action == 1) 
+                {
+                    double x;
+                    printf("введите x: ");
+                    if (scanf("%lf", &x) != 1) 
+                    { 
+                        clear_input(); 
+                        printf("oшибка.\n"); 
+                        continue; 
+                    }
+
+                    double y = calc_safe(current_func, x);
+                    if (y == ERR_VAL)
+                    {
+                        printf("x вне ОДЗ.\n");
+                    }
+
+                    else
+                    {
+                        printf("%s(%lf) = %lf\n", func_name, x, y);
+                    }
+                }
+
+                else if (action == 2 || action == 3) 
+                {
+                    double start, end, step;
+                    int type;
+
+                    printf("введите начало интервала: ");
+                    if (scanf("%lf", &start) != 1) 
+                    { 
+                        clear_input(); 
+                        continue;
+                    }
+
+                    printf("введите конец интервала: ");
+                    if (scanf("%lf", &end) != 1) 
+                    { 
+                        clear_input(); 
+                        continue; 
+                    }
+
+                    printf("введите шаг: ");
+                    if (scanf("%lf", &step) != 1) 
+                    { 
+                        clear_input(); 
+                        continue; 
+                    
+                    }
+                    printf("введите тип интервала (1 = [a,b], 2 = (a,b), 3 = [a,b), 4 = (a,b]): ");
+                    if (scanf("%d", &type) != 1)
+                    {
+                        clear_input(); 
+                        continue; 
+                    }
+
+                    double* x_arr;
+                    int count = generate_grid(start, end, step, type, &x_arr);
+
+                    if (count > 0) 
+                    {
+                        double* y_arr = tabl_func(current_func, x_arr, count);
+                        if (action == 2)
+                        {
+                            print_table(x_arr, y_arr, count);
+                        }
+
+                        else
+                        {
+                            print_graph(x_arr, y_arr, count);
+                        }
+                        free(x_arr); free(y_arr);
+                    }
+
+                    else
+                    {
+                        printf("неверный интервал или шаг.\n");
+                    }
+                }
             }
         }
     }
-
-    // подзадача 3, вариант 18
-
     return 0;
 }
 
-double Y(double x)
-{
-    double den = tan(exp(cos(sqrt(x))));
-    double numer = sin(x * x + 1.0 / x + cbrt(x));
-    return (numer / den) * 0.000001;
+double Y(double x) 
+{ 
+    return (sin(x * x + 1.0 / x + cbrt(x)) / tan(exp(cos(sqrt(x))))) * 0.000001; 
 }
 
-double V(double x)
+double V(double x) 
 {
-    if (x < 0) 
+    if (x < 0)
     {
         return (1.0 + 2.0 * x) / (1.0 + x * x);
     }
-
-    else if (x >= 0 && x < 1) 
+    else if (x >= 0 && x < 1)
     {
-        double sin_sq = sin(x) * sin(x);
-        return sin_sq * sqrt(1.0 + x);
+        return sin(x) * sin(x) * sqrt(1.0 + x);
     }
 
-    else 
+    else
     {
-        double sin_sq = sin(x) * sin(x);
-        return sin_sq * exp(0.2 * x);
+        return sin(x) * sin(x) * exp(0.2 * x);
     }
 }
 
@@ -236,14 +471,12 @@ double calc_safe(FuncPtr func, double x)
     {
         if (x <= 0)
         {
-            return ERR_VAL; // корень и 1/x
+            return ERR_VAL; // корень и 1/x (x должен быть > 0)
         }
 
-        double arg = exp(cos(sqrt(x)));
-
-        if (fabs(cos(arg)) < 0.000001)
+        if (fabs(cos(exp(cos(sqrt(x))))) < 0.000001)
         {
-            return ERR_VAL; // деление на 0 в тангенсе
+            return ERR_VAL; // деление на 0 в тангенсе (косинус аргумента не должен быть 0)
         }
     }
 
@@ -254,133 +487,127 @@ double calc_safe(FuncPtr func, double x)
             return ERR_VAL; // переполнение
         }
     }
-
     return func(x);
 }
 
-int node_valid(int i, int n, int interval_type) 
+int generate_grid(double start, double end, double step, int int_type, double** x_arr) 
 {
-    if (interval_type == 1)
+    if (step <= 0 || start > end) // возвращает пустое значение, если шаг отрицателен или перепутаны границы
     {
-        return 1;
-    }  
-
-    if (interval_type == 2)
-    {
-        return (i > 0 && i < n);
+        return 0;
     }
 
-    if (interval_type == 3)
+    int capacity = (int)((end - start) / step) + 2; // количество элементов (+2 для запаса)
+    *x_arr = (double*)malloc(capacity * sizeof(double));
+
+    if (*x_arr == NULL)
     {
-        return (i < n);
+        return 0; // проверка, что память выделилась
     }
 
-    if (interval_type == 4)
+    int count = 0;
+    for (int i = 0; ; i++) 
     {
-        return (i > 0);
+        double x = start + i * step;
+        if (x > end + EPS) break;
+
+        // нужно ли печатать точку (для интервалов)
+        int valid = 1;
+        if (int_type == 2 && (x <= start + EPS || x >= end - EPS)) valid = 0;
+        if (int_type == 3 && (x >= end - EPS)) valid = 0;
+        if (int_type == 4 && (x <= start + EPS)) valid = 0;
+
+        if (valid)
+        {
+            (*x_arr)[count++] = x;
+        }
     }
 
-    return 1;
+    return count;
 }
 
-void print_table(FuncPtr func, double start, double end, double step, int interval_type)
+double* tabl_func(FuncPtr func, double* x_arr, int count) 
 {
-    int n = (int)floor((end - start) / step + 0.000001); // приведение к int
-
-    printf("\n-------------------------------------------------\n");
-    printf("|       x       |            F(x)        |\n");
-    printf("-------------------------------------------------\n");
-
-    for (int i = 0; i <= n; i++) 
+    double* y_arr = (double*)malloc(count * sizeof(double));
+    if (y_arr == NULL)
     {
-        if (!node_valid(i, n, interval_type))
-        {
-            continue;
-        }
+        return NULL;
+    }
 
-        double x = start + i * step;
-        double y = calc_safe(func, x);
+    for (int i = 0; i < count; i++)
+    {
+        y_arr[i] = calc_safe(func, x_arr[i]);
+    }
 
-        if (y == ERR_VAL)
+    return y_arr;
+}
+
+void print_table(double* x_arr, double* y_arr, int count) 
+{
+    printf("\n-------------------------------------------------\n");
+    printf("|       x       |            F(x)             |\n");
+    printf("-------------------------------------------------\n");
+    for (int i = 0; i < count; i++)
+    {
+        if (y_arr[i] == ERR_VAL)
         {
-            printf("| %13.4lf |         ОШИБКА          |\n", x);
+            printf("| %13.4lf |    ОШИБКА           |\n", x_arr[i]);
         }
 
         else
         {
-            printf("| %13.4lf | %23.9lf |\n", x, y);
+            printf("| %13.4lf | %23.9lf |\n", x_arr[i], y_arr[i]);
         }
     }
 
-    printf("-------------------------------------------------\n\n");
+    printf("-------------------------------------------------\n");
 }
 
-void print_graph(FuncPtr func, double start, double end, double step, int interval_type) 
+void print_graph(double* x_arr, double* y_arr, int count)
 {
-    int n = (int)round((end - start) / step);
-    double max_val = 0.0;
-
-    for (int i = 0; i <= n; i++) 
+    double max_val = 1.0;
+    for (int i = 0; i < count; i++)
     {
-        if (!node_valid(i, n, interval_type))
+        if (y_arr[i] != ERR_VAL && fabs(y_arr[i]) > max_val)
         {
-            continue;
-        }
-
-        double x = start + i * step;
-        double y = calc_safe(func, x);
-
-        if (y != ERR_VAL && fabs(y) > max_val)
-        {
-            max_val = fabs(y);
+            max_val = fabs(y_arr[i]);
         }
     }
 
-    if (max_val == 0.0)
-    {
-        max_val = 1.0;
-    }
+    int w = 25; // половина ширины графика
 
-    int half_width = 25;
-
-    for (int i = 0; i <= n; i++)
+    for (int i = 0; i < count; i++)
     {
-        if (!node_valid(i, n, interval_type))
+        printf("%6.2lf | ", x_arr[i]);
+        if (y_arr[i] == ERR_VAL)
         {
-            continue;
-        }
-
-        double x = start + i * step;
-        double y = calc_safe(func, x);
-
-        printf("%6.2lf | ", x);
-        if (y == ERR_VAL) 
-        { 
             printf("ошибка\n");
-            continue; 
+            continue;
         }
 
-        int stars = (int)(fabs(y) / max_val * half_width);
-        if (stars > half_width) stars = half_width;
-
-        if (y > 0)
+        int stars = (int)(fabs(y_arr[i]) / max_val * w);
+        if (stars > w)
         {
-            for (int k = 0; k < half_width; k++)
+            stars = w;
+        }
+
+        if (y_arr[i] > 0)
+        {
+            for (int k = 0; k < w; k++)
             {
-                printf(" ");
+                printf(" "); // пробелы
             }
 
-            printf("|");
+            printf("|"); // ось
 
             for (int k = 0; k < stars; k++)
             {
                 printf("*");
             }
         }
-
-        else if (y < 0)
+        else if (y_arr[i] < 0)
         {
-            for (int k = 0; k < half_width - stars; k++)
+            for (int k = 0; k < w - stars; k++)
             {
                 printf(" ");
             }
@@ -393,9 +620,9 @@ void print_graph(FuncPtr func, double start, double end, double step, int interv
             printf("|");
         }
 
-        else 
+        else
         {
-            for (int k = 0; k < half_width; k++)
+            for (int k = 0; k < w; k++)
             {
                 printf(" ");
             }
@@ -407,241 +634,56 @@ void print_graph(FuncPtr func, double start, double end, double step, int interv
     }
 }
 
-double* tabl_func(FuncPtr func, double xmin, double xmax, double dx, int* size) 
-{
-    if (dx <= 0 || xmin >= xmax)
-    {
-        return NULL; // возвращает пустое значение, если шаг отрицателен или перепутаны границы
-    }
-
-    int n = (int)floor((xmax - xmin) / dx + 0.000001) + 1; // количество элементоа
-
-    double* arr = (double*)malloc(n * sizeof(double));
-
-    if (arr == NULL) // проверка, что память выделилась
-    {
-        return NULL;
-    }
-
-    for (int i = 0; i < n; i++) {
-        double x = xmin + i * dx;
-        arr[i] = calc_safe(func, x);
-    }
-
-    *size = n;
-
-    return arr;
-}
-
-void sort_func(double* x, int size, char c) 
+void sort_func(double* arr, int size, char c) 
 {
     for (int i = 0; i < size - 1; i++) 
     {
         for (int j = 0; j < size - i - 1; j++)
         {
-            int need_swap = 0;
-
-            if ((c == 'a' || c == 'A') && x[j] > x[j + 1])
+            int need = 0;
+            if ((c == 'a' || c == 'A') && arr[j] > arr[j + 1])
             {
-                need_swap = 1; // по возрастанию 
+                need = 1; // по возрастанию
             }
 
-            if ((c == 'd' || c == 'D') && x[j] < x[j + 1])
+            if ((c == 'd' || c == 'D') && arr[j] < arr[j + 1])
             {
-                need_swap = 1; // по убыванию
+                need = 1;  // по убыванию
             }
 
-            if (need_swap) // изменение позиции элементов массива 
-            {
-                double temp = x[j];
-                x[j] = x[j + 1];
-                x[j + 1] = temp;
+            if (need) 
+            { 
+                double t = arr[j]; arr[j] = arr[j + 1]; arr[j + 1] = t; // изменение позиции элементов массива
             }
         }
     }
 }
 
-void run_2(FuncPtr func, const char* func_name)
+double calc_func(double* arr, int size)
 {
-    printf("\nгенерация %d (xmin и dx):\n", NUM_ARRAYS);
-    
-    for (int i = 0; i < NUM_ARRAYS; i++) 
-    {
-        double xmin = XMIN_TAB + 1.0 * (XMAX_TAB - XMIN_TAB) * rand() / RAND_MAX;
-        double dx = DX_MIN + 1.0 * (DX_MAX - DX_MIN) * rand() / RAND_MAX;
-
-        double xmax = xmin + 2.0;
-
-        int size;
-        double* arr = tabl_func(func, xmin, xmax, dx, &size);
-
-        if (arr != NULL)
-        {
-            sort_func(arr, size, 'a'); // сортировка по возрастанию
-
-            printf("\nнабор %2d: xmin=%.3lf, xmax=%.3lf, dx=%.3lf\n", i + 1, xmin, xmax, dx);
-            printf("  массив из %d эл:\n  ", size);
-
-            for (int k = 0; k < size && k < 5; k++) 
-            {
-                if (arr[k] == ERR_VAL)
-                {
-                    printf("[ERR] ");
-                }
-
-                else
-                {
-                    printf("%.7lf ", arr[k]);
-                }
-            }
-
-            for (int k = (size > 5 ? size - 5 : 0); k < size; k++)
-            {
-                if (arr[k] == ERR_VAL)
-                {
-                    printf("[ERR] ");
-                }
-
-                else
-                {
-                    printf("%.7lf ", arr[k]);
-                }
-            }
-
-            printf("\n");
-
-            free(arr);
-        }
-    }
-
-    for (int i = 0; i < N_RANDOM; i++) 
-    {
-        double x = XMIN_VAL + 1.0 * (XMAX_VAL - XMIN_VAL) * rand() / RAND_MAX;
-
-        double y = calc_safe(func, x);
-
-        if (y == ERR_VAL)
-        {
-            printf("x = %7.4lf | %s = ОШИБКА (вне ОДЗ)\n", x, func_name);
-        }
-
-        else
-        {
-            printf("x = %7.4lf | %s = %.6lf\n", x, func_name, y);
-        }
-    }
-
-    printf("\n");
-}
-
-// для подазадачи 3, вариант 18
-
-double calc_func(double* x, int size) 
-{
-    if (size < 2)
-    {
-        return 0.0;
-    }
-
     double product = 1.0;
-    int has_elements = 0;
-
-    for (int i = 1; i < size; i += 2) 
-    { 
-        if (x[i] != ERR_VAL)
+    int has = 0;
+    for (int i = 0; i < size; i += 2) // i += 2 берет четные индексы (нечетные номера)
+    {
+        if (arr[i] != ERR_VAL) 
         {
-            product *= x[i];
-            has_elements = 1;
+            product *= arr[i];
+            has = 1;
         }
     }
 
-    return has_elements ? product : 0.0;
+    return has ? product : 0.0;
 }
 
-int find_func(double* x, double y, int size) 
+int find_func(double* arr, double target, int size)
 {
-    for (int i = 0; i < size; i++)
+    for (int i = 0; i < size; i++) 
     {
-        if (fabs(x[i] - y) < 0.000001) 
+        if (fabs(arr[i] - target) < 0.000001)
         {
             return i;
         }
     }
-    return -1;
-}
 
-void run_3(FuncPtr func, const char* func_name) 
-{
-    int size;
-    double xmin = 1.0, xmax = 5.0, dx = 0.5;
-    double* arr = tabl_func(func, xmin, xmax, dx, &size);
-
-    if (arr == NULL)
-    {
-        printf("не удалось создать массив.\n");
-        return;
-    }
-
-    double prod = calc_func(arr, size);
-    printf("\nпроизведение элементов с нечетными номерами:\n");
-    printf("ответ: %.9lf\n", prod);
-
-    printf("\nпоиск значения в массиве:\n");
-    printf("введите значение, которое хотите найти: ", arr[1]);
-
-    double target;
-    scanf("%lf", &target);
-
-    int idx = find_func(arr, target, size);
-
-    if (idx != -1)
-    {
-        printf("значение: %d\n", idx);
-    }
-
-    else
-    {
-        printf("значение не найдено в массиве.\n");
-    }
-
-    const char* filepath = "2.txt"; // файл будет в папках проекта
-
-    FILE* f_out = fopen(filepath, "w"); // w - открывает файл и его содержимое
-
-    if (f_out != NULL) 
-    {
-        for (int i = 0; i < size; i++)
-        {
-            fprintf(f_out, "%lf\n", arr[i]);
-        }
-
-        fclose(f_out);
-
-        printf("\nмассив успешно записан в файл:\n   %s\n", filepath);
-    }
-    else
-    {
-        printf("\nошибка открытия файла для записи!\n");
-    }
-
-    printf("\nчтение массива из файла:\n");
-
-    FILE* f_in = fopen(filepath, "r"); // r - чтение
-    if (f_in != NULL) 
-    {
-        double temp;
-        while (fscanf(f_in, "%lf", &temp) != EOF)
-        {
-            printf("%.3lf ", temp);
-        }
-
-        printf("\n");
-        fclose(f_in);
-    }
-    else
-    {
-        printf("ошибка открытия файла для чтения!\n");
-    }
-
-    free(arr);
+    return -1; // ничего не нашли
 }
