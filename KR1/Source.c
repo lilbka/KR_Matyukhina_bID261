@@ -23,11 +23,6 @@ void sort_func(double* arr, int size, char c);
 double calc_func(double* arr, int size);
 int find_func(double* arr, double target, int size);
 
-void clear_input() 
-{
-    while (getchar() != '\n'); // очистка буфера
-}
-
 
 int main()
 {
@@ -61,13 +56,19 @@ int main()
         if (scanf("%d", &main_choice) != 1)
         {
             printf("ошибка ввода.\n");
-            clear_input();
-            continue;
+
+            while (getchar() != '\n');
+            { 
+                continue; 
+            }
         }
 
-        if (main_choice == 0) break;
+        if (main_choice == 0)
+        {
+            break;
+        }
 
-        if (main_choice == 3 || main_choice == 4) 
+        if (main_choice == 3 || main_choice == 4)
         {
             current_func = (main_choice == 3) ? Y : V;
             func_name = (main_choice == 3) ? "Y(x)" : "V(x)";
@@ -82,13 +83,15 @@ int main()
                 double* x_arr;
 
                 int count = generate_grid(xmin, xmax, dx, 1, &x_arr);
+
                 if (count > 0)
                 {
                     double* y_arr = tabl_func(current_func, x_arr, count);
                     sort_func(y_arr, count, 'a');
 
                     printf("набор %2d: ", i + 1);
-                    for (int k = 0; k < count && k < 5; k++) 
+
+                    for (int k = 0; k < count && k < 5; k++)
                     {
                         if (y_arr[k] == ERR_VAL)
                         {
@@ -101,6 +104,7 @@ int main()
                         }
                     }
 
+                    printf("\n");
                     free(x_arr);
                     free(y_arr); // очищаем память после использования
                 }
@@ -108,17 +112,18 @@ int main()
 
             printf("\nслучайные точки:\n");
 
-            for (int i = 0; i < 10; i++) 
+            for (int i = 0; i < 10; i++)
             {
                 double x = 0.1 + 1.0 * (5.0 - 0.1) * rand() / RAND_MAX;
                 double y = calc_safe(current_func, x);
+
                 if (y == ERR_VAL)
                 {
                     printf("  %6.3lf |     ОШИБКА\n", x);
                 }
 
                 else
-                { 
+                {
                     printf("   %6.3lf |     %s = %.6lf\n", x, func_name, y);
                 }
             }
@@ -126,7 +131,7 @@ int main()
             continue;
         }
 
-        if (main_choice == 5 || main_choice == 6) 
+        if (main_choice == 5 || main_choice == 6)
         {
             current_func = (main_choice == 5) ? Y : V;
             func_name = (main_choice == 5) ? "Y(x)" : "V(x)";
@@ -144,12 +149,13 @@ int main()
                 printf("5. поиск значения\n");
                 printf("6. записать текущий массив в файл\n");
                 printf("0. Назад\n");
-                printf("выберите дейстие: ");
+                printf("выберите действие: ");
 
-                if (scanf("%d", &pz3_action) != 1) 
-                { 
-                    clear_input(); 
-                    continue; 
+                if (scanf("%d", &pz3_action) != 1)
+                {
+                    printf("ошибка ввода.\n");
+                    while (getchar() != '\n');
+                    continue;
                 }
 
                 if (pz3_action == 0)
@@ -157,14 +163,14 @@ int main()
                     break;
                 }
 
-                if (pz3_action == 1) 
+                if (pz3_action == 1)
                 {
                     char filename[100];
                     printf("введите имя файла: ");
                     scanf("%s", filename);
 
                     FILE* f = fopen(filename, "r"); // "r" - открытие файла для чтения
-                    if (f) 
+                    if (f)
                     {
                         if (current_arr)
                         {
@@ -176,7 +182,7 @@ int main()
                         current_arr = (double*)malloc(capacity * sizeof(double));
                         double temp;
 
-                        while (fscanf(f, "%lf", &temp) == 1) // fscanf читает по одному числу, пока не дойдет до конца файла (EOF)
+                        while (fscanf(f, "%lf", &temp) == 1) // fscanf читает по одному числу, пока не дойдет до конца файла
                         {
                             if (current_size >= capacity)
                             {
@@ -197,36 +203,40 @@ int main()
                     }
                 }
 
-                else if (pz3_action == 2) 
+                else if (pz3_action == 2)
                 {
                     double start, end, step;
                     int type;
 
                     printf("введите начало интервала: ");
-                    if (scanf("%lf", &start) != 1) 
+                    if (scanf("%lf", &start) != 1)
                     {
-                        clear_input();
-                        continue; 
+                        printf("ошибка ввода.\n");
+                        while (getchar() != '\n');
+                        continue;
                     }
 
                     printf("введите конец интервала: ");
-                    if (scanf("%lf", &end) != 1) 
-                    { 
-                        clear_input();
+                    if (scanf("%lf", &end) != 1)
+                    {
+                        printf("ошибка ввода.\n");
+                        while (getchar() != '\n');
                         continue;
                     }
 
                     printf("введите шаг: ");
-                    if (scanf("%lf", &step) != 1) 
-                    { 
-                        clear_input(); 
-                        continue; 
+                    if (scanf("%lf", &step) != 1)
+                    {
+                        printf("ошибка ввода.\n");
+                        while (getchar() != '\n');
+                        continue;
                     }
 
                     printf("выберите тип интервала (1 = [a,b], 2 = (a,b), 3 = [a,b), 4 = (a,b]): ");
                     if (scanf("%d", &type) != 1)
-                    { 
-                        clear_input();
+                    {
+                        printf("ошибка ввода.\n");
+                        while (getchar() != '\n');
                         continue;
                     }
 
@@ -305,7 +315,12 @@ int main()
                     {
                         double target;
                         printf("введите значение для поиска: ");
-                        scanf("%lf", &target);
+                        if (scanf("%lf", &target) != 1)
+                        {
+                            printf("ошибка ввода.\n");
+                            while (getchar() != '\n');
+                            continue;
+                        }
                         int idx = find_func(current_arr, target, current_size);
                         if (idx != -1) printf("индекс: %d\n", idx);
                         else printf("не найдено.\n");
@@ -356,7 +371,8 @@ int main()
 
                 if (scanf("%d", &action) != 1)
                 {
-                    clear_input();
+                    printf("ошибка ввода.\n");
+                    while (getchar() != '\n');
                     continue;
                 }
 
@@ -371,8 +387,8 @@ int main()
                     printf("введите x: ");
                     if (scanf("%lf", &x) != 1)
                     {
-                        clear_input();
-                        printf("oшибка.\n");
+                        printf("ошибка ввода.\n");
+                        while (getchar() != '\n');
                         continue;
                     }
 
@@ -396,28 +412,32 @@ int main()
                     printf("введите начало интервала: ");
                     if (scanf("%lf", &start) != 1)
                     {
-                        clear_input();
+                        printf("ошибка ввода.\n");
+                        while (getchar() != '\n');
                         continue;
                     }
 
                     printf("введите конец интервала: ");
                     if (scanf("%lf", &end) != 1)
                     {
-                        clear_input();
+                        printf("ошибка ввода.\n");
+                        while (getchar() != '\n');
                         continue;
                     }
 
                     printf("введите шаг: ");
                     if (scanf("%lf", &step) != 1)
                     {
-                        clear_input();
+                        printf("ошибка ввода.\n");
+                        while (getchar() != '\n');
                         continue;
                     }
 
                     printf("введите тип интервала (1 = [a,b], 2 = (a,b), 3 = [a,b), 4 = (a,b]): ");
                     if (scanf("%d", &type) != 1)
                     {
-                        clear_input();
+                        printf("ошибка ввода.\n");
+                        while (getchar() != '\n');
                         continue;
                     }
 
@@ -538,8 +558,8 @@ int main()
 }
 
 
-double Y(double x) 
-{ 
+double Y(double x)
+{
     double den = tan(exp(cos(sqrt(x))));
     if (fabs(den) < 0.000001)
     {
@@ -549,7 +569,7 @@ double Y(double x)
     return (sin(x * x + 1.0 / x + cbrt(x)) / den) * 0.000001;
 }
 
-double V(double x) 
+double V(double x)
 {
     if (x < 0)
     {
@@ -566,7 +586,7 @@ double V(double x)
     }
 }
 
-double calc_safe(FuncPtr func, double x) 
+double calc_safe(FuncPtr func, double x)
 {
     if (func == Y)
     {
@@ -599,7 +619,7 @@ double calc_safe(FuncPtr func, double x)
     return func(x);
 }
 
-int generate_grid(double start, double end, double step, int int_type, double** x_arr) 
+int generate_grid(double start, double end, double step, int int_type, double** x_arr)
 {
     if (step <= 0 || start > end) // возвращает пустое значение, если шаг отрицателен или перепутаны границы
     {
@@ -615,7 +635,7 @@ int generate_grid(double start, double end, double step, int int_type, double** 
     }
 
     int count = 0;
-    for (int i = 0; ; i++) 
+    for (int i = 0; ; i++)
     {
         double x = start + i * step;
         if (x > end + EPS) break;
@@ -635,7 +655,7 @@ int generate_grid(double start, double end, double step, int int_type, double** 
     return count;
 }
 
-double* tabl_func(FuncPtr func, double* x_arr, int count) 
+double* tabl_func(FuncPtr func, double* x_arr, int count)
 {
     double* y_arr = (double*)malloc(count * sizeof(double));
     if (y_arr == NULL)
@@ -652,9 +672,9 @@ double* tabl_func(FuncPtr func, double* x_arr, int count)
 }
 
 
-void sort_func(double* arr, int size, char c) 
+void sort_func(double* arr, int size, char c)
 {
-    for (int i = 0; i < size - 1; i++) 
+    for (int i = 0; i < size - 1; i++)
     {
         for (int j = 0; j < size - i - 1; j++)
         {
@@ -669,10 +689,10 @@ void sort_func(double* arr, int size, char c)
                 need = 1;  // по убыванию
             }
 
-            if (need) 
-            { 
-                double t = arr[j]; 
-                arr[j] = arr[j + 1]; 
+            if (need)
+            {
+                double t = arr[j];
+                arr[j] = arr[j + 1];
                 arr[j + 1] = t; // изменение позиции элементов массива
             }
         }
@@ -685,7 +705,7 @@ double calc_func(double* arr, int size)
     int has = 0;
     for (int i = 0; i < size; i += 2) // i += 2 берет четные индексы (нечетные номера)
     {
-        if (arr[i] != ERR_VAL) 
+        if (arr[i] != ERR_VAL)
         {
             product *= arr[i];
             has = 1;
@@ -697,7 +717,7 @@ double calc_func(double* arr, int size)
 
 int find_func(double* arr, double target, int size)
 {
-    for (int i = 0; i < size; i++) 
+    for (int i = 0; i < size; i++)
     {
         if (fabs(arr[i] - target) < 0.000001)
         {
